@@ -1,0 +1,6 @@
+{
+  "name": "Cat Planet",
+  "description": "A digital home for cats — create an interactive 3D miniature spherical universe inspired by the cat you love.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
