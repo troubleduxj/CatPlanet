@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Heart, Pencil, Trash2 } from 'lucide-react';
 import { CatPlanetRecord, Language } from '../types/catPlanet';
 import { THEME_THUMBNAILS } from '../data/presets';
@@ -24,14 +24,25 @@ export function PlanetCard({
   onDelete,
 }: PlanetCardProps) {
   const t = getTranslations(language);
+  const themeThumb = THEME_THUMBNAILS[planet.design.theme];
+  const primarySrc =
+    planet.thumbnailUrl && !planet.thumbnailUrl.startsWith('/src/assets/')
+      ? planet.thumbnailUrl
+      : themeThumb;
+
+  const [activeSrc, setActiveSrc] = useState(primarySrc);
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setActiveSrc(primarySrc);
+    setImgError(false);
+  }, [primarySrc]);
 
   const displayPlanetName =
     language === 'zh' && planet.planetNameZh
       ? planet.planetNameZh
       : planet.planetName;
   const themeLabel = t.themes[planet.design.theme].short;
-  const thumbSrc = planet.thumbnailUrl || THEME_THUMBNAILS[planet.design.theme];
   const likeCount = planet.likes + (liked ? 1 : 0);
 
   return (
@@ -44,10 +55,16 @@ export function PlanetCard({
       >
         {!imgError ? (
           <img
-            src={thumbSrc}
+            src={activeSrc}
             alt={`${displayPlanetName} — ${planet.cat.name}`}
             referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
+            onError={() => {
+              if (activeSrc !== themeThumb) {
+                setActiveSrc(themeThumb);
+              } else {
+                setImgError(true);
+              }
+            }}
             className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           />
         ) : (

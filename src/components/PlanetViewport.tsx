@@ -1,12 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { CatProfile, PlanetDesign } from '../types/catPlanet';
+import { CameraPresetId, CatProfile, PlanetDesign } from '../types/catPlanet';
 import { CatPlanetSceneController } from '../three/CatPlanetScene';
 import { THEME_THUMBNAILS } from '../data/presets';
 
 export interface PlanetViewportHandle {
   resetCamera: () => void;
+  setCameraPreset: (preset: CameraPresetId) => void;
   zoomBy: (factor: number) => void;
   setAutoRotate: (enabled: boolean) => void;
+  captureRawDataUrl: () => string | null;
   captureScreenshot: (filename?: string) => string | null;
   captureThumbnailDataUrl: () => string | null;
 }
@@ -18,6 +20,7 @@ interface PlanetViewportProps {
   cameraDistance?: number;
   enableZoom?: boolean;
   heroOffsetRight?: boolean;
+  onCatClick?: () => void;
   className?: string;
 }
 
@@ -30,12 +33,15 @@ export const PlanetViewport = forwardRef<PlanetViewportHandle, PlanetViewportPro
       cameraDistance = 7.1,
       enableZoom = true,
       heroOffsetRight = false,
+      onCatClick,
       className = 'w-full h-full',
     },
     ref
   ) {
     const mountRef = useRef<HTMLDivElement | null>(null);
     const controllerRef = useRef<CatPlanetSceneController | null>(null);
+    const onCatClickRef = useRef(onCatClick);
+    onCatClickRef.current = onCatClick;
     const [webglFailed, setWebglFailed] = useState(false);
 
     // Mount WebGL renderer once in an isolated ref container
@@ -49,6 +55,7 @@ export const PlanetViewport = forwardRef<PlanetViewportHandle, PlanetViewportPro
           cameraDistance,
           enableZoom,
           heroOffsetRight,
+          onCatClick: () => onCatClickRef.current?.(),
         });
         controllerRef.current = ctrl;
         ctrl.setPlanet(cat, design);
@@ -66,6 +73,7 @@ export const PlanetViewport = forwardRef<PlanetViewportHandle, PlanetViewportPro
     const planetSignature = JSON.stringify({
       presetId: cat.presetId,
       furColor: cat.furColor,
+      model: cat.model ?? null,
       theme: design.theme,
       terrainColor: design.terrainColor,
       building: design.building,
@@ -96,8 +104,11 @@ export const PlanetViewport = forwardRef<PlanetViewportHandle, PlanetViewportPro
       ref,
       () => ({
         resetCamera: () => controllerRef.current?.resetCamera(),
+        setCameraPreset: (preset: CameraPresetId) =>
+          controllerRef.current?.setCameraPreset(preset),
         zoomBy: (factor: number) => controllerRef.current?.zoomBy(factor),
         setAutoRotate: (enabled: boolean) => controllerRef.current?.setAutoRotate(enabled),
+        captureRawDataUrl: () => controllerRef.current?.captureRawDataUrl() ?? null,
         captureScreenshot: (filename?: string) =>
           controllerRef.current?.captureScreenshot(filename) ?? null,
         captureThumbnailDataUrl: () =>

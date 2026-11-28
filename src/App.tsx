@@ -48,6 +48,14 @@ export default function App() {
     HERO_SHOWCASE_PLANET
   );
   const [viewingSharedLink, setViewingSharedLink] = useState(false);
+  const [globalToast, setGlobalToast] = useState<string | null>(null);
+
+  const showGlobalToast = (msg: string) => {
+    setGlobalToast(msg);
+    window.setTimeout(() => {
+      setGlobalToast((curr) => (curr === msg ? null : curr));
+    }, 3000);
+  };
 
   const t = getTranslations(language);
 
@@ -175,6 +183,32 @@ export default function App() {
     });
   };
 
+  const handleImportPlanet = (imported: CatPlanetRecord) => {
+    setUserPlanets((prev) => {
+      const next = [imported, ...prev];
+      saveUserPlanets(next);
+      return next;
+    });
+    setActivePlanet(imported);
+    setViewingSharedLink(false);
+    setPreviousPage('collection');
+    setPage('planet');
+    window.scrollTo({ top: 0 });
+    showGlobalToast(
+      t.models.importedPlanetToast.replace('{name}', imported.planetName)
+    );
+  };
+
+  const handleImportCat = (importedCat: CatProfile) => {
+    setDraftCat(importedCat);
+    setEditingPlanet(null);
+    setViewingSharedLink(false);
+    setPreviousPage(page);
+    setPage('studio');
+    window.scrollTo({ top: 0 });
+    showGlobalToast(t.models.importedCatToast.replace('{name}', importedCat.name));
+  };
+
   // Combine user planets and community planets cleanly for Explore
   const allExplorePlanets = useMemo(() => {
     const communityIds = new Set(COMMUNITY_PLANETS.map((p) => p.id));
@@ -247,10 +281,13 @@ export default function App() {
           <MyCatPlanetPage
             planet={activePlanet}
             language={language}
+            creatorName={profile.displayName}
             isOwned={activePlanetIsOwned}
             isSharedLink={viewingSharedLink}
             onEditPlanet={handleEditPlanet}
             onSaveCopy={handleSaveCopyToCollection}
+            onImportPlanet={handleImportPlanet}
+            onImportCat={handleImportCat}
             onBack={() =>
               handleNavigate(
                 previousPage === 'explore' ? 'explore' : 'collection'
@@ -278,6 +315,7 @@ export default function App() {
         {page === 'collection' && (
           <MyCollectionPage
             language={language}
+            creatorName={profile.displayName}
             userPlanets={userPlanets}
             likedPlanets={likedPlanets}
             likedIds={likedIds}
@@ -285,11 +323,22 @@ export default function App() {
             onEditPlanet={handleEditPlanet}
             onDeletePlanet={handleDeletePlanet}
             onToggleLike={handleToggleLike}
+            onImportPlanet={handleImportPlanet}
+            onImportCat={handleImportCat}
             onStartCreate={() => handleNavigate('create')}
             onOpenExplore={() => handleNavigate('explore')}
           />
         )}
       </main>
+
+      {globalToast && (
+        <div
+          role="status"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-[#121A2C] border border-[#E2B46D]/50 text-xs font-medium text-[#F5F0E6]"
+        >
+          {globalToast}
+        </div>
+      )}
 
       {showProfileModal && (
         <ProfileModal

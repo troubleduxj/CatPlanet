@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Compass, Plus } from 'lucide-react';
-import { CatPlanetRecord, Language } from '../types/catPlanet';
+import { Compass, Plus, Upload } from 'lucide-react';
+import { CatPlanetRecord, CatProfile, Language } from '../types/catPlanet';
 import { getTranslations } from '../i18n/translations';
 import { PlanetCard } from '../components/PlanetCard';
+import { ModelTransferModal } from '../components/ModelTransferModal';
 
 interface MyCollectionPageProps {
   language: Language;
+  creatorName: string;
   userPlanets: CatPlanetRecord[];
   likedPlanets: CatPlanetRecord[];
   likedIds: string[];
@@ -13,12 +15,15 @@ interface MyCollectionPageProps {
   onEditPlanet: (planet: CatPlanetRecord) => void;
   onDeletePlanet: (planetId: string) => void;
   onToggleLike: (planetId: string) => void;
+  onImportPlanet: (planet: CatPlanetRecord) => void;
+  onImportCat: (cat: CatProfile) => void;
   onStartCreate: () => void;
   onOpenExplore: () => void;
 }
 
 export function MyCollectionPage({
   language,
+  creatorName,
   userPlanets,
   likedPlanets,
   likedIds,
@@ -26,12 +31,15 @@ export function MyCollectionPage({
   onEditPlanet,
   onDeletePlanet,
   onToggleLike,
+  onImportPlanet,
+  onImportCat,
   onStartCreate,
   onOpenExplore,
 }: MyCollectionPageProps) {
   const t = getTranslations(language);
   const [activeTab, setActiveTab] = useState<'mine' | 'liked'>('mine');
   const [pendingDelete, setPendingDelete] = useState<CatPlanetRecord | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const uniqueCatCount = new Set(userPlanets.map((p) => p.cat.id)).size;
 
@@ -83,6 +91,15 @@ export function MyCollectionPage({
                 {t.collection.tabLiked} ({likedPlanets.length})
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#11182A] hover:bg-[#19233B] border border-white/[0.1] text-[#E5DFD3] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#E2B46D]" />
+              <span>{t.models.importButton}</span>
+            </button>
 
             <button
               type="button"
@@ -206,6 +223,18 @@ export function MyCollectionPage({
             </div>
           </div>
         </div>
+      )}
+
+      {/* STRUCTURED MODEL IMPORT MODAL */}
+      {showImportModal && (
+        <ModelTransferModal
+          mode="import"
+          language={language}
+          creatorName={creatorName}
+          onImportPlanet={onImportPlanet}
+          onImportCat={onImportCat}
+          onClose={() => setShowImportModal(false)}
+        />
       )}
     </div>
   );

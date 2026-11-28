@@ -8,13 +8,20 @@ import {
   TimeOfDayId,
 } from '../types/catPlanet';
 
+import forestDioramaImg from '../assets/images/planet_forest_diorama_1795836344796.jpg';
+import sakuraDioramaImg from '../assets/images/planet_sakura_diorama_1795836346162.jpg';
+import oceanDioramaImg from '../assets/images/planet_ocean_diorama_1795836347885.jpg';
+import snowDioramaImg from '../assets/images/planet_snow_diorama_1795836349423.jpg';
+import galaxyDioramaImg from '../assets/images/planet_galaxy_diorama_1795836350266.jpg';
+import dreamDioramaImg from '../assets/images/planet_dream_diorama_1795836352019.jpg';
+
 export const THEME_THUMBNAILS: Record<PlanetThemeId, string> = {
-  forest: '/src/assets/images/planet_forest_diorama_1795836344796.jpg',
-  sakura: '/src/assets/images/planet_sakura_diorama_1795836346162.jpg',
-  ocean: '/src/assets/images/planet_ocean_diorama_1795836347885.jpg',
-  snow: '/src/assets/images/planet_snow_diorama_1795836349423.jpg',
-  galaxy: '/src/assets/images/planet_galaxy_diorama_1795836350266.jpg',
-  dream: '/src/assets/images/planet_dream_diorama_1795836352019.jpg',
+  forest: forestDioramaImg,
+  sakura: sakuraDioramaImg,
+  ocean: oceanDioramaImg,
+  snow: snowDioramaImg,
+  galaxy: galaxyDioramaImg,
+  dream: dreamDioramaImg,
 };
 
 export interface ThemeDefaults {

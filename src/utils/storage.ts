@@ -3,7 +3,7 @@ import {
   Language,
   UserProfile,
 } from '../types/catPlanet';
-import { STARTER_USER_PLANET } from '../data/presets';
+import { STARTER_USER_PLANET, THEME_THUMBNAILS } from '../data/presets';
 
 const KEYS = {
   PLANETS: 'cat_planet_user_planets_v1',
@@ -11,6 +11,19 @@ const KEYS = {
   PROFILE: 'cat_planet_user_profile_v1',
   LANG: 'cat_planet_language_v1',
 } as const;
+
+function normalizePlanetThumbnail(planet: CatPlanetRecord): CatPlanetRecord {
+  if (
+    planet.thumbnailUrl &&
+    planet.thumbnailUrl.startsWith('/src/assets/')
+  ) {
+    return {
+      ...planet,
+      thumbnailUrl: THEME_THUMBNAILS[planet.design?.theme ?? 'forest'],
+    };
+  }
+  return planet;
+}
 
 export function loadUserPlanets(): CatPlanetRecord[] {
   try {
@@ -20,7 +33,9 @@ export function loadUserPlanets(): CatPlanetRecord[] {
       return [STARTER_USER_PLANET];
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [STARTER_USER_PLANET];
+    return Array.isArray(parsed)
+      ? parsed.map(normalizePlanetThumbnail)
+      : [STARTER_USER_PLANET];
   } catch {
     return [STARTER_USER_PLANET];
   }
@@ -113,13 +128,16 @@ export function buildShareUrl(planet: CatPlanetRecord): string {
     cat: {
       type: planet.cat.type,
       name: planet.cat.name,
+      nickname: planet.cat.nickname,
       breed: planet.cat.breed,
       gender: planet.cat.gender,
       birthday: planet.cat.birthday,
       personality: planet.cat.personality,
+      favoriteThings: planet.cat.favoriteThings,
       furColor: planet.cat.furColor,
       description: planet.cat.description,
       presetId: planet.cat.presetId,
+      model: planet.cat.model,
     },
     design: planet.design,
   };
@@ -159,13 +177,19 @@ export function decodeSharedPlanetFromHash(hash: string): CatPlanetRecord | null
         id: `shared-cat-${Date.now()}`,
         type: data.cat.type === 'virtual' ? 'virtual' : 'real',
         name: String(data.cat.name),
+        nickname:
+          typeof data.cat.nickname === 'string' ? data.cat.nickname : undefined,
         breed: String(data.cat.breed || ''),
         gender: data.cat.gender || 'unspecified',
         birthday: String(data.cat.birthday || ''),
         personality: data.cat.personality || 'gentle',
+        favoriteThings: Array.isArray(data.cat.favoriteThings)
+          ? data.cat.favoriteThings
+          : undefined,
         furColor: String(data.cat.furColor || '#D98642'),
         description: String(data.cat.description || ''),
         presetId: data.cat.presetId || 'orange-tabby',
+        model: data.cat.model && typeof data.cat.model === 'object' ? data.cat.model : undefined,
       },
       design: {
         theme: data.design.theme,

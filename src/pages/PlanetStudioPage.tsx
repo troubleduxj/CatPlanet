@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -6,6 +6,8 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Volume2,
+  VolumeX,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -30,6 +32,7 @@ import {
 } from '../data/presets';
 import { getTranslations } from '../i18n/translations';
 import { PlanetViewport, PlanetViewportHandle } from '../components/PlanetViewport';
+import { PlanetSoundscapeEngine } from '../utils/soundscape';
 
 interface PlanetStudioPageProps {
   language: Language;
@@ -77,6 +80,32 @@ export function PlanetStudioPage({
   const [activeTab, setActiveTab] = useState<StudioTab>('theme');
   const [dockOpen, setDockOpen] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundRef = useRef<PlanetSoundscapeEngine | null>(null);
+
+  useEffect(() => {
+    const engine = new PlanetSoundscapeEngine();
+    soundRef.current = engine;
+    return () => {
+      engine.dispose();
+      soundRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    soundRef.current?.setTheme(design.theme);
+  }, [design.theme]);
+
+  const handleToggleSound = () => {
+    if (!soundRef.current) return;
+    if (soundEnabled) {
+      soundRef.current.stop();
+      setSoundEnabled(false);
+    } else {
+      soundRef.current.start(design.theme);
+      setSoundEnabled(true);
+    }
+  };
 
   const currentThemeDefaults = getThemeDefaults(design.theme);
 
@@ -202,6 +231,20 @@ export function PlanetStudioPage({
               }`}
             >
               {autoRotate ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              title={soundEnabled ? t.soundscape.soundOn : t.soundscape.soundOff}
+              aria-label={soundEnabled ? t.soundscape.soundOn : t.soundscape.soundOff}
+              aria-pressed={soundEnabled}
+              className={`p-2 rounded transition-colors cursor-pointer ${
+                soundEnabled
+                  ? 'text-[#E2B46D] bg-[#E2B46D]/12'
+                  : 'text-[#C8CDD8] hover:text-[#F5F0E6] hover:bg-white/[0.06]'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
           </div>
 

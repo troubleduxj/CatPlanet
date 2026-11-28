@@ -385,7 +385,7 @@ export function buildCatPlanet(
   root.add(buildingHandle.group);
 
   const catRadius = terrainRadiusAt(CAT_DIR, theme, design.seed) - 0.015;
-  const catHandle = buildCatModel(cat.presetId, cat.furColor, 0.78);
+  const catHandle = buildCatModel(cat.presetId, cat.furColor, 0.78, cat.model);
   placeOnSphere(catHandle.group, CAT_DIR, catRadius, -0.35);
   root.add(catHandle.group);
 

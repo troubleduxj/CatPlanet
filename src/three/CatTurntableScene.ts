@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CatPresetId } from '../types/catPlanet';
+import { CatMorphParams, CatPresetId } from '../types/catPlanet';
 import { buildCatModel, CatModelHandle } from './catBuilder';
 import {
   createStudioEnvironment,
@@ -108,13 +108,17 @@ export class CatTurntableController {
     this.startLoop();
   }
 
-  public setCat(presetId: CatPresetId, furTintHex?: string): void {
+  public setCat(
+    presetId: CatPresetId,
+    furTintHex?: string,
+    morph?: Partial<CatMorphParams>
+  ): void {
     if (this.catHandle) {
       this.catHolder.remove(this.catHandle.group);
       disposeObject3D(this.catHandle.group);
       this.catHandle = null;
     }
-    this.catHandle = buildCatModel(presetId, furTintHex, 1.12);
+    this.catHandle = buildCatModel(presetId, furTintHex, 1.12, morph);
     this.catHolder.add(this.catHandle.group);
   }
 

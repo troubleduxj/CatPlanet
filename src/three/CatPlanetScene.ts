@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
+  CameraPresetId,
   CatProfile,
   LightingMoodId,
   PlanetDesign,
@@ -8,11 +9,16 @@ import {
 } from '../types/catPlanet';
 import { buildCatPlanet, PlanetBuildHandle } from './planetBuilder';
 import {
+  BUILDING_DIR,
+  CAT_DIR,
   createGlowSpriteTexture,
   createStudioEnvironment,
   detectSoftwareGl,
   disposeObject3D,
+  HERO_CLEARING_DIR,
   mulberry32,
+  PLANET_BASE_RADIUS,
+  POND_DIR,
 } from './webglUtils';
 
 export interface SceneOptions {
@@ -20,6 +26,7 @@ export interface SceneOptions {
   cameraDistance?: number;
   enableZoom?: boolean;
   heroOffsetRight?: boolean;
+  onCatClick?: () => void;
 }
 
 const DEFAULT_CAM_DIR = new THREE.Vector3(0.24, 0.56, 0.79).normalize();
@@ -51,6 +58,14 @@ export class CatPlanetSceneController {
   private resettingCamera = false;
   private targetCamPos = new THREE.Vector3();
   private targetLookAt = new THREE.Vector3(0, 0, 0);
+  private onCatClick?: () => void;
+  private pointerDownPos = new THREE.Vector2();
+  private raycaster = new THREE.Raycaster();
+  private ndcPointer = new THREE.Vector2();
+  private catHitSphere = new THREE.Sphere(
+    CAT_DIR.clone().multiplyScalar(PLANET_BASE_RADIUS + 0.34),
+    0.58
+  );
 
   private resizeObserver: ResizeObserver;
 
@@ -60,6 +75,7 @@ export class CatPlanetSceneController {
     this.autoRotate = options.initialAutoRotate ?? true;
     this.baseDistance = options.cameraDistance ?? 7.1;
     this.heroOffsetRight = options.heroOffsetRight ?? false;
+    this.onCatClick = options.onCatClick;
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
@@ -99,7 +115,7 @@ export class CatPlanetSceneController {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enablePan = false;
     this.controls.enableZoom = options.enableZoom ?? true;
-    this.controls.minDistance = 3.9;
+    this.controls.minDistance = 1.5;
     this.controls.maxDistance = 12.5;
     this.controls.enableDamping = !this.isSoftwareGl;
     this.controls.dampingFactor = 0.055;
@@ -109,10 +125,14 @@ export class CatPlanetSceneController {
     this.controls.autoRotateSpeed = 0.45;
     this.controls.target.set(0, 0, 0);
 
-    // Cancel camera reset smoothly if user interacts manually
+    // Cancel scripted camera transition smoothly if user interacts manually
     this.controls.addEventListener('start', () => {
       this.resettingCamera = false;
     });
+
+    // Lightweight cat click detection (ignores orbit drags)
+    this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
 
     // Balanced 3-point lighting rig (1 shadow caster with tight frustum)
     this.keyLight = new THREE.DirectionalLight('#FFE4BE', 2.4);
@@ -296,15 +316,64 @@ export class CatPlanetSceneController {
     }
   }
 
+  private onPointerDown = (e: PointerEvent) => {
+    this.pointerDownPos.set(e.clientX, e.clientY);
+  };
+
+  private onPointerUp = (e: PointerEvent) => {
+    if (!this.onCatClick) return;
+    const dx = e.clientX - this.pointerDownPos.x;
+    const dy = e.clientY - this.pointerDownPos.y;
+    if (dx * dx + dy * dy > 36) return; // drag, not tap
+
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.ndcPointer.set(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(this.ndcPointer, this.camera);
+    this.catHitSphere.center
+      .copy(CAT_DIR)
+      .multiplyScalar(PLANET_BASE_RADIUS + 0.34);
+    this.catHitSphere.center.y += this.planetRoot.position.y;
+    if (this.raycaster.ray.intersectsSphere(this.catHitSphere)) {
+      this.onCatClick();
+    }
+  };
+
+  public setOnCatClick(cb?: () => void): void {
+    this.onCatClick = cb;
+  }
+
   public setAutoRotate(enabled: boolean): void {
     this.autoRotate = enabled;
     this.controls.autoRotate = enabled;
   }
 
-  public resetCamera(): void {
-    this.computeDefaultCameraPosition(this.targetCamPos);
-    this.targetLookAt.set(0, 0, 0);
+  public setCameraPreset(preset: CameraPresetId): void {
+    if (preset === 'overview') {
+      this.computeDefaultCameraPosition(this.targetCamPos);
+      this.targetLookAt.set(0, 0, 0);
+    } else if (preset === 'cat') {
+      const catPos = CAT_DIR.clone().multiplyScalar(PLANET_BASE_RADIUS + 0.34);
+      this.targetLookAt.copy(catPos);
+      this.targetCamPos.copy(catPos).add(new THREE.Vector3(0.42, 0.38, 1.48));
+    } else if (preset === 'building') {
+      const bPos = BUILDING_DIR.clone().multiplyScalar(PLANET_BASE_RADIUS + 0.32);
+      this.targetLookAt.copy(bPos);
+      this.targetCamPos.copy(bPos).add(new THREE.Vector3(-0.34, 0.48, 1.92));
+    } else {
+      // pond / lakeside looking toward summit clearing
+      const pondPos = POND_DIR.clone().multiplyScalar(PLANET_BASE_RADIUS + 0.08);
+      const summitPos = HERO_CLEARING_DIR.clone().multiplyScalar(PLANET_BASE_RADIUS + 0.16);
+      this.targetLookAt.copy(pondPos).lerp(summitPos, 0.45);
+      this.targetCamPos.copy(pondPos).add(new THREE.Vector3(0.46, 0.44, 1.95));
+    }
     this.resettingCamera = true;
+  }
+
+  public resetCamera(): void {
+    this.setCameraPreset('overview');
   }
 
   public zoomBy(factor: number): void {
@@ -320,10 +389,19 @@ export class CatPlanetSceneController {
     this.controls.update();
   }
 
-  public captureScreenshot(filename = 'cat-planet.png'): string | null {
+  public captureRawDataUrl(): string | null {
     try {
       this.renderer.render(this.scene, this.camera);
-      const dataUrl = this.renderer.domElement.toDataURL('image/png');
+      return this.renderer.domElement.toDataURL('image/png');
+    } catch {
+      return null;
+    }
+  }
+
+  public captureScreenshot(filename = 'cat-planet.png'): string | null {
+    try {
+      const dataUrl = this.captureRawDataUrl();
+      if (!dataUrl) return null;
       const link = document.createElement('a');
       link.download = filename;
       link.href = dataUrl;
@@ -424,7 +502,7 @@ export class CatPlanetSceneController {
       }
 
       if (this.resettingCamera) {
-        const lambda = 6.5;
+        const lambda = 5.5;
         this.camera.position.x = THREE.MathUtils.damp(
           this.camera.position.x,
           this.targetCamPos.x,
@@ -443,8 +521,30 @@ export class CatPlanetSceneController {
           lambda,
           delta
         );
-        if (this.camera.position.distanceTo(this.targetCamPos) < 0.025) {
+        this.controls.target.x = THREE.MathUtils.damp(
+          this.controls.target.x,
+          this.targetLookAt.x,
+          lambda,
+          delta
+        );
+        this.controls.target.y = THREE.MathUtils.damp(
+          this.controls.target.y,
+          this.targetLookAt.y,
+          lambda,
+          delta
+        );
+        this.controls.target.z = THREE.MathUtils.damp(
+          this.controls.target.z,
+          this.targetLookAt.z,
+          lambda,
+          delta
+        );
+        if (
+          this.camera.position.distanceTo(this.targetCamPos) < 0.02 &&
+          this.controls.target.distanceTo(this.targetLookAt) < 0.02
+        ) {
           this.camera.position.copy(this.targetCamPos);
+          this.controls.target.copy(this.targetLookAt);
           this.resettingCamera = false;
         }
       }
@@ -468,6 +568,8 @@ export class CatPlanetSceneController {
     clearTimeout(this.frameId);
     this.resizeObserver.disconnect();
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
     this.controls.dispose();
     if (this.planetHandle) {
       disposeObject3D(this.planetHandle.group);
